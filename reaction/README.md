@@ -1,6 +1,6 @@
-# 반응 수율 예측: 제약 합성 반응의 조건 → 수율
+# 반응 조건 추천: 제약 합성 반응의 조건 → 수율 → 실험 순서
 
-팔라듐 촉매 짝지음 반응의 시약 조합으로 수율(넣은 출발물질 중 원하는 생성물로 바뀐 비율, %)을 예측하는 머신러닝 연구입니다. 이 파일은 요약이고, 단계별 계획(실행 전 커밋)과 결과 원문은 [LOG.md](LOG.md)에 있습니다.
+팔라듐 촉매 짝지음 반응의 시약 조합으로 수율(넣은 출발물질 중 원하는 생성물로 바뀐 비율, %)을 예측하고, 그 예측으로 새 출발물질에서 해 볼 조건의 순서를 추천하는 머신러닝 연구입니다. 최종 결과 요약은 [레포 README](../README.md)에 있습니다. 이 파일은 요약이고, 단계별 계획(실행 전 커밋)과 결과 원문은 [LOG.md](LOG.md)에 있습니다.
 
 ## 풀려는 문제
 
@@ -17,7 +17,7 @@
 
 SM 시약 구조는 원 저자들의 반응식에서 자동으로 뽑아 [reagents_sm.csv](reagents_sm.csv)에, 화학 지식 값(이탈기 반응성, 결합 세기, 해밋 상수, 리간드 종류, 염기 pKa, 용매 극성)은 출처와 함께 [knowledge.csv](knowledge.csv)에 있습니다.
 
-## 지금까지의 결과
+## 1~3차 결과: 수율 예측
 
 평가는 그룹 단위로 나눠 시험 그룹의 반응이 학습에 들어가지 않게 했습니다. 오차는 MAE(수율 예측이 평균 몇 %p 틀렸나)이고, 모든 반응을 평균 수율로 찍으면 약 23~24%p입니다.
 
@@ -600,6 +600,10 @@ SM 처음 보는 출발물질 15쌍 평균: regret@8 R0 9.71 → K0 7.81, 상위
 
 **정리 (7~9차, 모델 개발):** 순위 학습은 다섯 번의 비교(SM 쌍 하나 빼기, SM 출발물질 하나 빼기 고정·튜닝, BH 고리 고정·튜닝)에서 모두 평균이 기준선보다 나았고, 그중 두 번(7차 사후 선택, 9차 BH 2차)은 구간이 0을 넘지 않았습니다. 미리 정한 주 판정은 한 번도 통과하지 못했습니다. 튜닝은 결론을 바꾸지 않았습니다. 이 데이터 규모에서는 "순위 학습이 일관되게 조금 낫다"까지가 말할 수 있는 최대입니다.
 
+## 10차: 과거 데이터 양에 따른 SM 추천 성능 (2026-11-04)
+
+[results_model10.md](results_model10.md). 목표 쌍마다 다른 쌍 k개(1~14)만으로 6차 LightGBM을 학습해 실험 없이 384개 조건 순위를 매기고, 준최적 조건까지 실험 수를 잼. 과거 1쌍 59.1회 → 14쌍 29.6회 (무작위 기댓값 79.3회, 무작위 대비 26% → 63% 감소). 14쌍에서 hit@20 87% (과거 평균 순서 60%).
+
 ## 11차 계획: 표준 BO(가우시안 과정)와 비교 (2026-11-04, 실행 전 확정)
 
 ### 왜 하나
@@ -667,6 +671,12 @@ SM 처음 보는 출발물질 15쌍 평균: regret@8 R0 9.71 → K0 7.81, 상위
 | `model5.py` | 5차: SM 순차 조건 최적화, LightGBM vs 베이지안 선형 (약 75분) | [results_model5.md](results_model5.md), `figures/model5_curves.png` |
 | `analysis.py` | 사후 분석: 선형 + 분자 특성 비교, SHAP (몇 분) | [results_analysis.md](results_analysis.md), `figures/analysis_shap.png` |
 | `figures_deck.py` | 발표용 그림 (원래 모양 SHAP 그림 포함). 결과 숫자는 결과 파일에서 옮김. `--poster`: 버건디 포스터용 | `figures/deck/*.png`, `figures/poster/*.png` |
+| `model10.py` | 10차: 과거 데이터 양에 따른 추천 성능 (약 1분) | [results_model10.md](results_model10.md) |
+| `model11.py` | 11차: 표준 BO(가우시안 과정) 비교 (쌍당 수 분) | [results_model11.md](results_model11.md) |
+| `model12.py` | 12차: 처음 보는 친전자체 MAE, 상위 4개 시작 | [results_model12.md](results_model12.md) |
+| `dashboard/` | 2D 대시보드. `demo_data.py`가 `dashboard/data.js`도 생성. 글꼴 Pretendard (SIL OFL 1.1) | `dashboard/index.html` |
+| `demo2/` | 전시용 3D 실험실 (Three.js). `demo/data.js` 사용 | `demo2/index.html` |
+| `report/` | 최종 보고서. `make_report.js`(docx 9.5.1)로 생성 | `report/*.pdf`, `report/*.docx` |
 | `reagents_sm.csv`, `knowledge.csv` | SM 시약 구조, 화학 지식 값과 출처 | |
 
 긴 실행은 묶음 × 모델 단위로 `reaction/cache/`에 저장되어(git 제외) 중간에 멈춰도 이어서 실행됩니다.
